@@ -38,7 +38,7 @@ public final class ProxyExample {
         // Run docker-compose.yml file to start Envoy proxy
 
         String proxyUrl = "http://localhost:10000";
-        String sslRootsFilePath = "src/test/java/com/influxdb/v3/client/testdata/influxdb-certificate.pem";
+        String sslRootsFilePath = "path/to/certificate.pem"; // Change this path to your real certificate file.
         ClientConfig clientConfig = new ClientConfig.Builder()
                 .host(System.getenv("INFLUXDB_URL"))
                 .token(System.getenv("INFLUXDB_TOKEN").toCharArray())

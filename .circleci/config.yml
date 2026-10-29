@@ -89,9 +89,16 @@ jobs:
               --export-db-as TESTING_INFLUXDB_DATABASE \
               --export-token-as TESTING_INFLUXDB_TOKEN
       - run:
+          name: Generate self-signed certificates
+          command: bash ./scripts/generate-self-signed-cert.sh
+      - run:
           name: "Running tests"
           command: |
             mvn -B -U clean install -DargLine="@{argLine} << parameters.arg-line >>"
+      - run:
+          name: Remove self-signed certificates
+          command: rm -rf test/java/com/influxdb/v3/client/testdata/certificates
+          when: always
       - save_cache:
           name: Saving Maven Cache
           key: *cache-key
