@@ -21,7 +21,6 @@
  */
 package com.influxdb.v3.client.internal;
 
-import java.io.FileInputStream;
 import java.net.InetSocketAddress;
 import java.net.ProxySelector;
 import java.net.URI;
@@ -29,10 +28,7 @@ import java.net.URISyntaxException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.security.KeyStore;
 import java.security.SecureRandom;
-import java.security.cert.Certificate;
-import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,6 +38,7 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
@@ -126,17 +123,37 @@ final class RestClient implements AutoCloseable {
         }
 
         if (baseUrl.startsWith("https")) {
+            TrustManagerFactory tmf = null;
+            KeyManagerFactory kmf = null;
             try {
                 SSLContext sslContext = SSLContext.getInstance("TLS");
-                if (config.getDisableServerCertificateValidation()) {
-                    sslContext.init(null, TRUST_ALL_CERTS, new SecureRandom());
-                } else if (config.sslRootsFilePath() != null) {
-                    X509TrustManager x509TrustManager = getX509TrustManagerFromFile(config.sslRootsFilePath());
-                    sslContext.init(null, new X509TrustManager[]{x509TrustManager}, new SecureRandom());
-                } else {
-                    sslContext.init(null, null, new SecureRandom());
+                if (config.getCertificatePath() != null && config.getCertificateKeyPath() != null) {
+                    kmf = Utils.createKmf(config.getCertificatePath(), config.getCertificateKeyPath());
                 }
-                builder.sslContext(sslContext);
+
+                if (config.getCertificateP12FilePath() != null) {
+                    kmf = Utils.createKmfP12(config.getCertificateP12FilePath(), config.getKeyPassword());
+                }
+
+
+                if (config.getDisableServerCertificateValidation()) {
+                    if (kmf != null) {
+                        sslContext.init(kmf.getKeyManagers(), TRUST_ALL_CERTS, new SecureRandom());
+                    } else {
+                        sslContext.init(null, TRUST_ALL_CERTS, new SecureRandom());
+                    }
+                    builder.sslContext(sslContext);
+                } else {
+                    if (config.sslRootsFilePath() != null) {
+                        tmf = Utils.createTmf(
+                                config.sslRootsFilePath(),
+                                config.getSslRootFilePassword());
+                    }
+                    sslContext = Utils.buildSslContext(kmf, tmf);
+                    if (sslContext != null) {
+                        builder.sslContext(sslContext);
+                    }
+                }
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
@@ -485,38 +502,6 @@ final class RestClient implements AutoCloseable {
             return null;
         }
         return errNonEmptyText(object.get(fieldName));
-    }
-
-    private X509TrustManager getX509TrustManagerFromFile(@Nonnull final String filePath) {
-        try {
-            KeyStore trustStore = KeyStore.getInstance(KeyStore.getDefaultType());
-            trustStore.load(null);
-
-            FileInputStream fis = new FileInputStream(filePath);
-            List<? extends Certificate> certificates = new ArrayList<Certificate>(
-                    CertificateFactory.getInstance("X.509")
-                            .generateCertificates(fis)
-            );
-
-            for (int i = 0; i < certificates.size(); i++) {
-                Certificate cert = certificates.get(i);
-                trustStore.setCertificateEntry("alias" + i, cert);
-            }
-
-            TrustManagerFactory trustManagerFactory = TrustManagerFactory.getInstance(
-                    TrustManagerFactory.getDefaultAlgorithm()
-            );
-            trustManagerFactory.init(trustStore);
-            X509TrustManager x509TrustManager = null;
-            for (TrustManager trustManager : trustManagerFactory.getTrustManagers()) {
-                if (trustManager instanceof X509TrustManager) {
-                    x509TrustManager = (X509TrustManager) trustManager;
-                }
-            }
-            return x509TrustManager;
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
     }
 
     @Override

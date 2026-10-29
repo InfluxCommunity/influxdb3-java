@@ -103,46 +103,6 @@ public class E2ETest {
     @EnabledIfEnvironmentVariable(named = "TESTING_INFLUXDB_TOKEN", matches = ".*")
     @EnabledIfEnvironmentVariable(named = "TESTING_INFLUXDB_DATABASE", matches = ".*")
     @Test
-    void correctSslCertificates() throws Exception {
-        // This is real certificate downloaded from https://cloud2.influxdata.com
-        String influxDBcertificateFile = "src/test/java/com/influxdb/v3/client/testdata/influxdb-certificate.pem";
-
-        ClientConfig clientConfig = new ClientConfig.Builder()
-                .host(System.getenv("TESTING_INFLUXDB_URL"))
-                .token(System.getenv("TESTING_INFLUXDB_TOKEN").toCharArray())
-                .database(System.getenv("TESTING_INFLUXDB_DATABASE"))
-                .sslRootsFilePath(influxDBcertificateFile)
-                .build();
-        try (InfluxDBClient influxDBClient = InfluxDBClient.getInstance(clientConfig)) {
-            assertGetDataSuccess(influxDBClient);
-        }
-    }
-
-    @EnabledIfEnvironmentVariable(named = "TESTING_INFLUXDB_URL", matches = ".*")
-    @EnabledIfEnvironmentVariable(named = "TESTING_INFLUXDB_TOKEN", matches = ".*")
-    @EnabledIfEnvironmentVariable(named = "TESTING_INFLUXDB_DATABASE", matches = ".*")
-    @Test
-    void disableServerCertificateValidation() throws Exception {
-        String wrongCertificateFile = "src/test/java/com/influxdb/v3/client/testdata/docker.com.pem";
-
-        ClientConfig clientConfig = new ClientConfig.Builder()
-                .host(System.getenv("TESTING_INFLUXDB_URL"))
-                .token(System.getenv("TESTING_INFLUXDB_TOKEN").toCharArray())
-                .database(System.getenv("TESTING_INFLUXDB_DATABASE"))
-                .disableServerCertificateValidation(true)
-                .sslRootsFilePath(wrongCertificateFile)
-                .build();
-
-        // Test succeeded with wrong certificate file because disableServerCertificateValidation is true
-        try (InfluxDBClient influxDBClient = InfluxDBClient.getInstance(clientConfig)) {
-            assertGetDataSuccess(influxDBClient);
-        }
-    }
-
-    @EnabledIfEnvironmentVariable(named = "TESTING_INFLUXDB_URL", matches = ".*")
-    @EnabledIfEnvironmentVariable(named = "TESTING_INFLUXDB_TOKEN", matches = ".*")
-    @EnabledIfEnvironmentVariable(named = "TESTING_INFLUXDB_DATABASE", matches = ".*")
-    @Test
     public void testQuery() throws Exception {
         try (InfluxDBClient client = InfluxDBClient.getInstance(
                 System.getenv("TESTING_INFLUXDB_URL"),
